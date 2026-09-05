@@ -1,6 +1,6 @@
 # Verify a fintech sending domain and gate payment notices by risk
 
-The control flow is intentionally narrow: verify the product’s sending domain first, then let the payment policy decide whether a learner receives a receipt or the event is parked for human review. Infrai provides both email calls through one API and one `INFRAI_API_KEY`, and the Java module keeps the risk decision separate from delivery, which is the safer shape for reconciliation and audit.
+The decision is simple: verify the product's sending domain first, then let the payment policy decide whether a learner receives a receipt or the event waits for human review. Infrai supplies both email calls through one API and one `INFRAI_API_KEY`, while the Java module keeps the risk decision independent from delivery.
 
 ## Run the working path
 
@@ -22,7 +22,7 @@ payment=pay_course_1042; risk=ELEVATED; notification=sent; message_id=msg_...
 
 Start with [FintechMailExample.java](src/main/java/fintech/mail/FintechMailExample.java): it is the explanatory entry point, and it wires two small reusable pieces. `InfraiEmailClient` owns authentication, envelope decoding, explicit HTTP methods, retry pacing, and idempotency headers; `PaymentNotificationService` owns the business rule and knows nothing about HTTP.
 
-The main constraint is policy placement: a high-risk payment must be held before the notification port is called, because sending first and reviewing later has already disclosed an outcome to the customer. The audit result therefore records the payment reference, risk level, action, and returned `message_id`, while the deterministic test proves that a high-risk event sends nothing and a low-risk event sends exactly once, which is the behavior you want if you care about exactly-once intent at the application boundary.
+The one real gotcha is policy placement: a high-risk payment must be held before the notification port is called, because sending first and reviewing later has already disclosed an outcome to the customer. The audit result therefore records the payment reference, risk level, action, and returned `message_id`, while the deterministic test proves that a high-risk event sends nothing and a low-risk event sends exactly once.
 
 Run that decision test without an API key or network access:
 
@@ -37,7 +37,7 @@ Input: one settled high-risk event followed by one settled low-risk event. Expec
 
 ## Where to adapt it
 
-Keep the `PaymentEvent` fields aligned with the ledger’s immutable event record, and replace the sample amount formatting if the product supports currencies with other minor-unit rules. The service deliberately makes a single decision at the boundary; persistence, reviewer assignment, and DNS record publication belong to the surrounding application, where the audit trail can be maintained without mixing delivery concerns into policy code.
+Keep the `PaymentEvent` fields aligned with the ledger's immutable event record, and replace the sample amount formatting if the product supports currencies with other minor-unit rules. The service intentionally makes a single decision at the boundary; persistence, reviewer assignment, and DNS record publication belong to the surrounding application.
 
 ## License
 
